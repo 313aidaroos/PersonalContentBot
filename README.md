@@ -13,7 +13,7 @@ Pay with **Ixis** (Apixis family currency). **100 Ixis = $1**. Paid Ixis never e
 - **Ad Set**: 400 Ixis · $4
 - **Template/Skin**: 1,000 Ixis · $10 (one-off)
 
-Buy Ixis at [Apixis Wallet](https://apixis-wallet.vercel.app). Redeem inside Content Bot.
+Buy Ixis at [Apixis Wallet](https://wallet.apixis.dev). Pay by card or with Ixis (100 Ixis = $1). Card checkout coming soon. Redeem inside Content Bot.
 
 ## What works now
 

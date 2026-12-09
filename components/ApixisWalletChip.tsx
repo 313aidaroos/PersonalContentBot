@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { WALLET_PUBLIC_ORIGIN } from "@/lib/wallet-public";
 
 /**
  * The shared Apixis Wallet inside this site: the person's one Ixis balance as a small pill
@@ -16,7 +17,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 type WalletState = { available: number | null; buy: string | null; linked: boolean; signedIn: boolean; loaded: boolean };
 
 const INITIAL: WalletState = { available: null, buy: null, linked: false, signedIn: false, loaded: false };
-const FALLBACK_BUY = "https://apixis-wallet.vercel.app/buy?product=contentbot";
+const FALLBACK_BUY = `${WALLET_PUBLIC_ORIGIN}/buy?product=contentbot`;
 let current: WalletState = INITIAL;
 let inFlight = false;
 let started = false;
