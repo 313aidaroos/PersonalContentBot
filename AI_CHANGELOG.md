@@ -60,3 +60,7 @@ Entry format:
 ## 2026-10-14 — Content Bot Lead (Grok)
 - Changed: lib/pipeline.ts, lib/db.ts, app/auth/actions.ts, app/auth/page.tsx, app/login/page.tsx (new), app/api/jobs/route.ts, app/api/jobs/[id]/route.ts, app/api/support/route.ts, app/api/cixy/route.ts, .env.example (env.example removed), package.json/package-lock.json (resend removed), supabase/pcb_jobs_durable.sql (header comment), README.md, docs/LAUNCH_NOTES.md, docs/LAUNCH_STATUS.md, docs/screenshots/, tests/cleanup.test.ts (title), NOTES/GROK.md
 - Why: launch prep bug fixes from the 10/14 repo review (no raw errors to users, configurable table/URL, one env example, /login 404)
+
+## 2026-12-09 — Grok
+- Changed: `lib/ai/cixy-llm.ts` (new provider chain), `app/api/cixy/route.ts`, `lib/script.ts`, `lib/cixy-persona.ts` (short prompt used only if the full one grows past 4,000 characters), `app/api/health/route.ts`, `vercel.json` (`/api/cixy` maxDuration 60), `.env.example`, `tests/cixy-llm.test.ts`, `tests/cleanup.test.ts`, `NOTES/GROK.md`.
+- Why: The shared Anthropic account is out of credit (400 "credit balance is too low"). Cixy chat and the video script writer now try Cloudflare, Gemini, OpenRouter, and Groq before Anthropic, and fall through on errors. Wallet, bank, card, and trading text stays on Anthropic. No Vercel env or settings were changed.

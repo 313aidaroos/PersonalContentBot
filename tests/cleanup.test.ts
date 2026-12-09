@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
+import { CIXY_LLM_ENV_KEYS, resetCixyLlmBench } from "@/lib/ai/cixy-llm";
 import { toPublicJob } from "@/lib/public-job";
 import { generateScriptWithSource, scriptModel, DEFAULT_SCRIPT_MODEL } from "@/lib/script";
-import { CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
+import { CIXY_FREE_SYSTEM_PROMPT, CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
 import type { Job } from "@/lib/types";
 
 const baseJob: Job = {
@@ -33,7 +34,10 @@ describe("toPublicJob", () => {
 
 describe("script fallback + model", () => {
   const env = { ...process.env };
-  beforeEach(() => { delete process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_MODEL; });
+  beforeEach(() => {
+    for (const key of CIXY_LLM_ENV_KEYS) delete process.env[key];
+    resetCixyLlmBench();
+  });
   afterEach(() => { process.env = { ...env }; });
 
   it("marks template fallback so the pipeline can release the hold", async () => {
@@ -51,6 +55,7 @@ describe("script fallback + model", () => {
       const out = await generateScriptWithSource("hooks that work", "fitness", "vertical");
       expect(out.source).toBe("template");
       expect(out.fallbackReason).toBe("anthropic 500");
+    expect(out.script.source).toBe("template");
     } finally {
       global.fetch = realFetch;
     }
@@ -80,6 +85,16 @@ describe("Cixy persona", () => {
     expect(withoutGuards).not.toMatch(/religious/i);
     expect(CIXY_SYSTEM_PROMPT).toMatch(/PhD-level expert in short-form social video/);
     expect(CIXY_SYSTEM_PROMPT).toMatch(/defer to his direction/);
+    expect(CIXY_FREE_SYSTEM_PROMPT).toMatch(/Greet with a plain, friendly hello/);
+    expect(CIXY_FREE_SYSTEM_PROMPT).toMatch(/never on religious grounds/);
+    expect(CIXY_FREE_SYSTEM_PROMPT).toMatch(/PhD-level expert in short-form social video/);
+    const freeWithoutGuards = CIXY_FREE_SYSTEM_PROMPT
+      .replace(/- Greet with a plain, friendly hello\.[^\n]*\n/, "")
+      .replace(/- Decline only what is genuinely harmful[^\n]*\n/, "");
+    expect(freeWithoutGuards).not.toMatch(/religious/i);
+    expect(CIXY_FREE_SYSTEM_PROMPT).not.toMatch(
+      /salaam|salam|insha|alhamdulillah|mashallah|bismillah|halal|haram|prayer|ramadan|hijri|\beid\b|muslim|islam|faith|scholar|riba|alcohol|pork|gambl/i,
+    );
   });
 });
 

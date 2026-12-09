@@ -1,3 +1,4 @@
+import { cixyComplete, cixyLlmConfigured, cixyTranscriptIsSensitive, CixyLlmError, extractJsonObject } from "./ai/cixy-llm";
 import type { Beat, Orientation, VideoScript } from "./types";
 
 function clampLine(s: string, n = 42) {
@@ -113,15 +114,30 @@ export function scriptModel(): string {
 
 export type ScriptOutcome = {
   script: VideoScript;
-  /** "anthropic" = AI-written script. "template" = built-in fallback (no charge, see lib/pipeline.ts). */
+  /**
+   * "anthropic" = an LLM on the provider chain wrote it, so the Wallet hold is captured.
+   * The flag name is unchanged so existing jobs and billing checks keep working.
+   * "template" = built-in fallback (no charge, see lib/pipeline.ts).
+   */
   source: "anthropic" | "template";
   /** Server-side only (logs). Never shown to users. */
   fallbackReason?: string;
 };
 
+function scriptFromModelText(text: string): Record<string, unknown> | null {
+  const parsed = extractJsonObject(text);
+  if (!parsed) return null;
+  if (!isBeat(parsed.hook) || !isBeat(parsed.cta) || !Array.isArray(parsed.beats) || !parsed.beats.every(isBeat)) {
+    return null;
+  }
+  return parsed;
+}
+
 /**
- * Write the script. Falls back to the built-in template if Anthropic is not configured or the
- * call fails in any way; `source` says which one you got so the caller can bill accordingly.
+ * Write the script. Free providers are tried before Anthropic. Falls back to the built-in
+ * template if no provider is configured or every call fails. `source` says which one you got
+ * so the caller can bill accordingly. An idea that contains wallet, bank, card, or trading
+ * data is sent to Anthropic only.
  */
 export async function generateScriptWithSource(
   idea: string,
@@ -134,24 +150,19 @@ export async function generateScriptWithSource(
     source: "template",
     fallbackReason,
   });
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return template("ANTHROPIC_API_KEY not set");
+  if (!cixyLlmConfigured()) return template("no LLM provider configured");
+
+  const sensitive = cixyTranscriptIsSensitive([
+    { content: idea },
+    { content: niche ?? "" },
+  ]);
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: scriptModel(),
-        max_tokens: 1600,
-        messages: [
-          {
-            role: "user",
-            content: `Write a 60-second vertical social video script as JSON only (no markdown).
+    const result = await cixyComplete({
+      messages: [
+        {
+          role: "user",
+          content: `Write a 60-second vertical social video script as JSON only (no markdown).
 Idea: ${idea}
 Niche: ${niche || "general"}
 Orientation: ${orientation}
@@ -159,31 +170,31 @@ Rules: hook in first 2 seconds; one idea; end on a loop or CTA; captions 3-7 wor
 Shape:
 {"title":string,"hook":{"start":0,"end":2,"onScreen":string,"voiceover":string,"visual":string},"beats":[{"start":number,"end":number,"onScreen":string,"voiceover":string,"visual":string}],"cta":{"start":52,"end":60,"onScreen":string,"voiceover":string,"visual":string},"hashtags":[string]}
 Beats should cover 2-52 seconds without gaps.`,
-          },
-        ],
-      }),
+        },
+      ],
+      maxTokens: 1600,
+      sensitive,
+      anthropicModel: scriptModel(),
+      accept: (text) => scriptFromModelText(text) !== null,
     });
-    if (!res.ok) return template(`anthropic ${res.status}`);
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-    const text = data.content?.find((c) => c.type === "text")?.text || "";
-    const jsonStart = text.indexOf("{");
-    const jsonEnd = text.lastIndexOf("}");
-    if (jsonStart < 0 || jsonEnd < 0) return template("anthropic reply had no JSON");
-    const parsed = JSON.parse(text.slice(jsonStart, jsonEnd + 1)) as Record<string, unknown>;
-    if (!isBeat(parsed.hook) || !isBeat(parsed.cta) || !Array.isArray(parsed.beats) || !parsed.beats.every(isBeat)) {
-      return template("anthropic reply had the wrong shape");
-    }
+    const parsed = scriptFromModelText(result.text);
+    if (!parsed) return template("reply had the wrong shape");
     const base: Omit<VideoScript, "captionsVtt"> = {
       title: typeof parsed.title === "string" ? parsed.title : fallback.title,
-      hook: parsed.hook,
-      beats: parsed.beats,
-      cta: parsed.cta,
+      hook: parsed.hook as Beat,
+      beats: parsed.beats as Beat[],
+      cta: parsed.cta as Beat,
       hashtags: Array.isArray(parsed.hashtags)
         ? parsed.hashtags.filter((h): h is string => typeof h === "string").slice(0, 6)
         : fallback.hashtags,
     };
     return { script: { ...base, captionsVtt: toVtt(base), source: "anthropic" }, source: "anthropic" };
   } catch (err) {
+    if (err instanceof CixyLlmError) {
+      if (err.provider && err.status && err.status !== 200) return template(`${err.provider} ${err.status}`);
+      if (err.status === 200) return template("reply had the wrong shape");
+      return template(err.billing ? "credit balance is too low" : "llm unavailable");
+    }
     return template(err instanceof Error ? err.message : String(err));
   }
 }

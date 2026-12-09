@@ -4,6 +4,9 @@
     "app/api/jobs/route.ts": {
       "maxDuration": 300,
       "includeFiles": "bin/ffmpeg"
+    },
+    "app/api/cixy/route.ts": {
+      "maxDuration": 60
     }
   },
   "crons": [
