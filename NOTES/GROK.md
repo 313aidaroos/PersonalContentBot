@@ -154,3 +154,7 @@ Done 2026-10-04 ~18:45–19:15 CT on Awad's request (relayed by the Developer Bo
 - **Stays on Anthropic:** a chat message or a video idea that contains a wallet balance, bank or card number, trading or brokerage account number, or an account secret. Nothing in this repo uses Anthropic tool calling or vision, so there is no other Anthropic-only path. xAI hero clips and ffmpeg are unchanged (they are not this text chain). Wallet balance reads stay on the Wallet API and are not sent to a model.
 - **Not done:** no Vercel env vars or project settings were changed. No keys were printed or committed.
 - **Undo:** revert this PR. To force Anthropic only, unset `CLOUDFLARE_AI_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, and `GROQ_API_KEY`. Chat and scripts then use `ANTHROPIC_API_KEY` alone, and a failure still falls back to the calm Cixy reply or the template script.
+
+## 2026-12-09 — Bosco: free-AI env added in Vercel, PR merged
+- Added env names only (no values here): GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_AI_API_TOKEN, CLOUDFLARE_AI_ACCOUNT_ID, on Vercel project personalcontentbot, Production and Preview, as sensitive. The Cixy free-AI PR was then squash-merged on Awad's go (2026-12-09).
+- Undo: revert the merge commit and delete those 4 env vars from the Vercel project.
