@@ -1,8 +1,11 @@
+import { readFileSync } from "fs";
 import { describe, it, expect, beforeEach, afterEach } from "@jest/globals";
 import { CIXY_LLM_ENV_KEYS, resetCixyLlmBench } from "@/lib/ai/cixy-llm";
 import { toPublicJob } from "@/lib/public-job";
 import { generateScriptWithSource, scriptModel, DEFAULT_SCRIPT_MODEL } from "@/lib/script";
-import { CIXY_FREE_SYSTEM_PROMPT, CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
+import { CIXY_FREE_SYSTEM_PROMPT, CIXY_PRICES_YOU_MAY_QUOTE, CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
+import { PRICING_CATALOG } from "@/lib/pricing";
+import { publicBuyIxisUrl } from "@/lib/wallet-public";
 import type { Job } from "@/lib/types";
 
 const baseJob: Job = {
@@ -94,6 +97,49 @@ describe("Cixy persona", () => {
     expect(freeWithoutGuards).not.toMatch(/religious/i);
     expect(CIXY_FREE_SYSTEM_PROMPT).not.toMatch(
       /salaam|salam|insha|alhamdulillah|mashallah|bismillah|halal|haram|prayer|ramadan|hijri|\beid\b|muslim|islam|faith|scholar|riba|alcohol|pork|gambl/i,
+    );
+  });
+
+  it("quotes only the catalog prices, including the $200 Creator Seat, on both prompts", () => {
+    expect(CIXY_SYSTEM_PROMPT).toContain(CIXY_PRICES_YOU_MAY_QUOTE);
+    expect(CIXY_FREE_SYSTEM_PROMPT).toContain(CIXY_PRICES_YOU_MAY_QUOTE);
+    expect(CIXY_PRICES_YOU_MAY_QUOTE).toMatch(/## PRICES YOU MAY QUOTE/);
+    expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain("100 Ixis = $1");
+    expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain('say "card checkout coming soon"');
+    expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain("https://wallet.apixis.dev");
+    expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain("Creator Seat (Monthly): $200/mo · 20,000 Ixis");
+    for (const sku of PRICING_CATALOG) {
+      expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain(sku.name);
+      expect(CIXY_PRICES_YOU_MAY_QUOTE).toContain(sku.description);
+    }
+    const dollars = [...CIXY_PRICES_YOU_MAY_QUOTE.matchAll(/\$\d+(?:\.\d{2})?(?:\/mo)?/g)].map((match) => match[0]);
+    expect(dollars).toEqual(["$1", "$200/mo", "$8", "$0.40", "$1.50", "$4", "$10"]);
+    expect(CIXY_SYSTEM_PROMPT).not.toContain("vercel.app");
+    expect(CIXY_FREE_SYSTEM_PROMPT).not.toContain("vercel.app");
+    expect(CIXY_SYSTEM_PROMPT).not.toContain("apixis-wallet.vercel.app");
+    expect(CIXY_FREE_SYSTEM_PROMPT).not.toContain("apixis-wallet.vercel.app");
+  });
+});
+
+describe("public Wallet links", () => {
+  const userFacing = [
+    "lib/cixy-persona.ts",
+    "app/pricing/page.tsx",
+    "components/ApixisWalletChip.tsx",
+    "app/api/wallet/balance/route.ts",
+    "lib/pipeline.ts",
+    "README.md",
+  ];
+
+  it("never sends people to apixis-wallet.vercel.app", () => {
+    for (const file of userFacing) {
+      expect(readFileSync(file, "utf8")).not.toContain("apixis-wallet.vercel.app");
+    }
+  });
+
+  it("builds Buy Ixis on wallet.apixis.dev", () => {
+    expect(publicBuyIxisUrl("contentbot", "https://example.com/pricing")).toBe(
+      "https://wallet.apixis.dev/buy?product=contentbot&return_url=https%3A%2F%2Fexample.com%2Fpricing",
     );
   });
 });

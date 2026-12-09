@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
-import { buyIxisUrl, walletBalance, WalletError } from "@/lib/apixis-wallet";
+import { walletBalance, WalletError } from "@/lib/apixis-wallet";
+import { publicBuyIxisUrl } from "@/lib/wallet-public";
 import { apixisSubOf } from "@/lib/apixis-login";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
   const back = request.headers.get("referer")?.startsWith(origin) ? request.headers.get("referer")! : origin + "/";
-  const buy = buyIxisUrl("contentbot", back);
+  const buy = publicBuyIxisUrl("contentbot", back);
   if (!url || !key) return NextResponse.json({ available: null, buy });
   const jar = await cookies();
   const supabase = createServerClient(url, key, { cookies: { getAll: () => jar.getAll(), setAll: () => undefined } });

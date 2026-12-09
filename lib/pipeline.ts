@@ -2,7 +2,8 @@
 import { findJobByAttempt, insertJob, patchJob } from "./db";
 import { generateScriptWithSource } from "./script";
 import { renderJobMp4 } from "./render";
-import { redeem, buyIxisUrl } from "./apixis-wallet";
+import { redeem } from "./apixis-wallet";
+import { publicBuyIxisUrl } from "./wallet-public";
 import { table as jobsTable } from "./db";
 import type { Job, Orientation, Storyboard } from "./types";
 
@@ -145,7 +146,7 @@ export async function queueAndRunWithPayment(input: {
   });
 
   if (!result.ok) {
-    const buyUrl = buyIxisUrl("contentbot", process.env.NEXT_PUBLIC_APP_URL || "https://personalcontentbot.vercel.app");
+    const buyUrl = publicBuyIxisUrl("contentbot", process.env.NEXT_PUBLIC_APP_URL || "https://personalcontentbot.vercel.app");
     throw new Error(
       `Not enough Ixis. You need ${result.needed} Ixis ($${(result.needed / 100).toFixed(2)}). Buy Ixis at ${buyUrl}`
     );

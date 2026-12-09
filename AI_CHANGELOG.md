@@ -64,3 +64,7 @@ Entry format:
 ## 2026-12-09 — Grok
 - Changed: `lib/ai/cixy-llm.ts` (new provider chain), `app/api/cixy/route.ts`, `lib/script.ts`, `lib/cixy-persona.ts` (short prompt used only if the full one grows past 4,000 characters), `app/api/health/route.ts`, `vercel.json` (`/api/cixy` maxDuration 60), `.env.example`, `tests/cixy-llm.test.ts`, `tests/cleanup.test.ts`, `NOTES/GROK.md`.
 - Why: The shared Anthropic account is out of credit (400 "credit balance is too low"). Cixy chat and the video script writer now try Cloudflare, Gemini, OpenRouter, and Groq before Anthropic, and fall through on errors. Wallet, bank, card, and trading text stays on Anthropic. No Vercel env or settings were changed.
+
+## 2026-12-09 — Grok
+- Changed: `lib/cixy-persona.ts` (PRICES YOU MAY QUOTE on the full prompt and `CIXY_FREE_SYSTEM_PROMPT`), `lib/wallet-public.ts`, pricing page, Wallet chip fallback, balance buy link, insufficient-Ixis message, README, `docs/APIXIS_FAMILY.md`, `.env.example` comment, `tests/cleanup.test.ts`, `NOTES/GROK.md`.
+- Why: Cixy was omitting the $200 Creator Seat and sending people to apixis-wallet.vercel.app. She may now quote only the prices in `lib/pricing.ts` (card and Ixis, 100 Ixis = $1) and points Buy Ixis at https://wallet.apixis.dev. Card checkout is not in this repo, so she says card checkout coming soon. The Wallet SDK API host is unchanged.

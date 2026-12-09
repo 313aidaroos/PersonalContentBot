@@ -1,6 +1,7 @@
 "use client";
 
 import { PRICING_CATALOG, formatIxis, formatUsd } from "@/lib/pricing";
+import { publicBuyIxisUrl, WALLET_PUBLIC_ORIGIN } from "@/lib/wallet-public";
 import { ApixisWalletChip } from "@/components/ApixisWalletChip";
 
 export default function PricingPage() {
@@ -14,7 +15,7 @@ export default function PricingPage() {
         <div>
           <h1>Pricing</h1>
           <p>Your Apixis Wallet: <ApixisWalletChip /></p>
-          <p>Pay with Ixis. 100 Ixis = $1. Paid Ixis never expires.</p>
+          <p>Pay by card or with Ixis. 100 Ixis = $1. Card checkout coming soon. Paid Ixis never expires.</p>
         </div>
       </header>
 
@@ -37,7 +38,7 @@ export default function PricingPage() {
             <button
               style={{ marginTop: "12px", width: "100%" }}
               onClick={() => {
-                window.location.href = `https://apixis-wallet.vercel.app/buy?product=contentbot&return_url=${encodeURIComponent(window.location.href)}`;
+                window.location.href = publicBuyIxisUrl("contentbot", window.location.href);
               }}
             >
               Buy Ixis · {formatIxis(sku.ixis)}
@@ -108,11 +109,11 @@ export default function PricingPage() {
 
       <div style={{ marginTop: "24px", padding: "16px", background: "var(--card)", borderRadius: "12px", border: "1px solid var(--line)" }}>
         <p style={{ margin: "0", fontSize: "13px", color: "var(--muted)" }}>
-          <strong style={{ color: "var(--ink)" }}>How to buy Ixis:</strong> Visit{" "}
-          <a href="https://apixis-wallet.vercel.app" style={{ color: "var(--accent)" }}>
+          <strong style={{ color: "var(--ink)" }}>How to pay:</strong> card or Ixis (100 Ixis = $1). Card checkout coming soon. Until then, buy Ixis at{" "}
+          <a href={WALLET_PUBLIC_ORIGIN} style={{ color: "var(--accent)" }}>
             Apixis Wallet
-          </a>{" "}
-          to purchase Ixis. 100 Ixis = $1. Paid Ixis never expires.
+          </a>
+          . Paid Ixis never expires.
         </p>
       </div>
     </main>
