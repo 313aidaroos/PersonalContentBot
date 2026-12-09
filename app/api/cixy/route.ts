@@ -1,14 +1,22 @@
-// Change note (Claude, Sep 2026): Rate limited. Retired model replaced (ANTHROPIC_MODEL or claude-sonnet-5). See docs/LAUNCH_NOTES.md.
+// Cixy text walks the free-provider chain, then Anthropic. See lib/ai/cixy-llm.ts.
 import { NextResponse } from "next/server";
 import { cixyUnavailableReply } from "@/lib/apixis-cixy";
 import type { NextRequest } from "next/server";
+import {
+  cixyComplete,
+  cixyLlmConfigured,
+  cixyTranscriptIsSensitive,
+  CixyLlmError,
+  systemForFreeModels,
+} from "@/lib/ai/cixy-llm";
 // Shared Apixis Cixy character + PersonalContentBot expert role (single source for this repo).
-import { CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
+import { CIXY_FREE_SYSTEM_PROMPT, CIXY_SYSTEM_PROMPT } from "@/lib/cixy-persona";
 
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+// The chain's timeouts add up to 54s. 60s covers that plus a little overhead.
+export const maxDuration = 60;
 
-// Public widget that spends Anthropic credits: cap input and rate per IP (per instance —
-// a speed bump against scripted abuse, not a global quota).
+// Public widget: cap input and rate per IP (per instance — a speed bump against
+// scripted abuse, not a global quota).
 const MAX_CHARS = 2000;
 const hits = new Map<string, number[]>();
 function rateLimited(ip: string, max = 20, windowMs = 10 * 60 * 1000, now = Date.now()) {
@@ -20,10 +28,11 @@ function rateLimited(ip: string, max = 20, windowMs = 10 * 60 * 1000, now = Date
 }
 
 export async function POST(req: NextRequest) {
-  if (!ANTHROPIC_API_KEY) {
+  if (!cixyLlmConfigured()) {
+    const fallback = cixyUnavailableReply(null);
     return NextResponse.json(
-      { error: "AI service not configured. 503 Service Unavailable." },
-      { status: 503 }
+      { error: fallback.reply, reply: fallback.reply, code: "cixy_unavailable" },
+      { status: fallback.status },
     );
   }
 
@@ -50,46 +59,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No messages provided" }, { status: 400 });
     }
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "x-api-key": ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5",
-        max_tokens: 1024,
-        system: CIXY_SYSTEM_PROMPT,
-        messages,
-      }),
+    // Wallet, bank, card, and trading details stay on Anthropic. The full persona
+    // is short enough that free models receive it too; a very long prompt would use the trim.
+    const result = await cixyComplete({
+      system: CIXY_SYSTEM_PROMPT,
+      systemFree: systemForFreeModels(CIXY_SYSTEM_PROMPT, CIXY_FREE_SYSTEM_PROMPT),
+      messages,
+      maxTokens: 1024,
+      sensitive: cixyTranscriptIsSensitive(messages),
+      anthropicModel: process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5",
     });
-
-    if (!response.ok) {
-      const error = await response.text();
-      console.error("Anthropic API error:", response.status, error.slice(0, 200));
-      // Out of credit, rate limited or down: a calm sentence, never the vendor's error.
-      const fallback = cixyUnavailableReply(response.status);
-      return NextResponse.json({ error: fallback.reply, reply: fallback.reply, code: "cixy_unavailable" }, { status: fallback.status });
-    }
-
-    const data = (await response.json()) as {
-      content?: Array<{ type: string; text?: string }>;
-      error?: { type: string; message: string };
-    };
-
-    if (data.error) {
-      console.error("Cixy provider error:", data.error.type, data.error.message);
-      const fallback = cixyUnavailableReply(null);
-      return NextResponse.json({ error: fallback.reply, reply: fallback.reply, code: "cixy_unavailable" }, { status: fallback.status });
-    }
-
-    const textContent = data.content?.find((c) => c.type === "text")?.text || "";
-    return NextResponse.json({ reply: textContent });
+    return NextResponse.json({ reply: result.text });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Chat failed";
     console.error("Cixy chat error:", message);
-    const fallback = cixyUnavailableReply(null);
-    return NextResponse.json({ error: fallback.reply, reply: fallback.reply, code: "cixy_unavailable" }, { status: fallback.status });
+    const status = err instanceof CixyLlmError ? err.status : null;
+    const fallback = cixyUnavailableReply(status);
+    return NextResponse.json(
+      { error: fallback.reply, reply: fallback.reply, code: "cixy_unavailable" },
+      { status: fallback.status },
+    );
   }
 }

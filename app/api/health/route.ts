@@ -1,8 +1,10 @@
-// Change note (Sep 2026): No paid API calls. Cixy = "Anthropic key configured"; ffmpeg checked for real (binary + -version).
+// Change note (Sep 2026): No paid API calls. ffmpeg checked for real (binary + -version).
+// Cixy is "any text provider configured" (free chain or Anthropic). Health never calls them.
 import { execFile } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { cixyLlmConfigured } from "@/lib/ai/cixy-llm";
 import { pingTable } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -66,8 +68,8 @@ export async function GET() {
       product: "PersonalContentBot",
       jobs: dbOk ? "up" : "down",
       engines: { ffmpeg: ffmpegOk, xai: xaiOk },
-      // Cixy is available when the shared Anthropic key is configured (not a live round-trip).
-      cixy: anthropic,
+      // Cixy can answer when any text provider is configured (not a live round-trip).
+      cixy: cixyLlmConfigured(),
       anthropicKeyConfigured: anthropic,
     });
   } catch (err) {
